@@ -76,7 +76,7 @@ HW3_{student_id}/
 - [x] 確定最終模型 weighted_quarter 及對應 Kaggle CSV，registry `release_candidate` 已設定（[報告](reports/Submission_Package_Report.md)）。
 - [x] 在獨立的 `HW3_112511120/` 放入選定 checkpoint、必要程式、資料與曲線（[報告](reports/Submission_Package_Report.md)）。
 - [x] 從乾淨解壓目錄照交件 README 安裝並推論，核對結果與原 CSV 逐位元組相同（[報告](reports/Submission_Package_Report.md)）。
-- [ ] 核對 ZIP 內容、學號、E3 檔名，以及 Kaggle 選定版本。（ZIP 內容與學號資料夾已核對；E3 檔名與 Kaggle 選定版本待使用者確認。）
-- [ ] 由使用者確認 E3／Kaggle 收到正確版本；記錄回執及時間。
+- [x] 核對 ZIP 內容、學號、E3 檔名，以及 Kaggle 選定版本。（ZIP 內容與學號資料夾已核對；E3 檔名 HW3_112511120.zip 與 Kaggle final submission 選定 weighted_quarter 由使用者於 2026/11/29 回報確認，未經獨立核驗。）
+- [x] 由使用者確認 E3／Kaggle 收到正確版本：使用者於 2026/11/29 回報 E3 已上傳 HW3_112511120.zip、Kaggle final submission 為 weighted_quarter（使用者回報 0.9122）；無平台回執截圖，未經獨立核驗。
 
 研究目標、流程正確與交件完成分開判定；現階段完成實驗／檔案盤點、精度核對及候選封裝演練，並非最終交件。
