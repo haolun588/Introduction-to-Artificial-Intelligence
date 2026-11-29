@@ -4,7 +4,7 @@
   "validation_reference": "weighted_sqrt",
   "comparison_control": "weighted_half_epoch_control",
   "kaggle_candidate": "weighted_quarter",
-  "release_candidate": null,
+  "release_candidate": "weighted_quarter",
   "score_provenance": "Historical user reports preserved in the linked reports; not independently verified on Kaggle. null means unknown.",
   "runs": [
     {
@@ -275,6 +275,12 @@
       "run_id": "weighted_lr3e5",
       "summary": "outputs/package_rehearsal_20261115/summary.json",
       "report": "docs/reports/Package_Rehearsal_Report.md"
+    },
+    {
+      "id": "submission_112511120",
+      "run_id": "weighted_quarter",
+      "summary": "outputs/submission_112511120/summary.json",
+      "report": "docs/reports/Submission_Package_Report.md"
     }
   ],
   "calibrations": [

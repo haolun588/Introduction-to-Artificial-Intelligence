@@ -56,10 +56,12 @@
   - `weighted_sqrt`：AMP／FP32 驗證 F1 92.6488%／92.6488%；驗證／benchmark 標籤差異 0／0 筆。
   - `weighted_lr3e5`：AMP／FP32 驗證 F1 92.1045%／92.1045%；驗證／benchmark 標籤差異 0／0 筆。
 
-## 候選封裝演練
+## 候選封裝演練與交件包
 
 - [weighted_lr3e5 獨立封裝](../docs/reports/Package_Rehearsal_Report.md)：新 venv 安裝、乾淨解壓推論通過，1,000 筆與原 CSV 完全相同；此為演練，尚非最終交件。
 - [演練 ZIP](../outputs/package_rehearsal_20261115/build/HW3_rehearsal_weighted_lr3e5.zip)；SHA-256 前 12 碼 `6e7476cda021`。
+- [weighted_quarter 獨立封裝](../docs/reports/Submission_Package_Report.md)：新 venv 安裝、乾淨解壓推論通過，1,000 筆與原 CSV 完全相同；此為學號交件包的乾淨環境驗證，平台收件仍待使用者確認。
+- [交件 ZIP](../outputs/submission_112511120/build/HW3_112511120.zip)；SHA-256 前 12 碼 `d460756c34b4`。
 
 ## 檢查點等權集成（固定切分；不列入上方單模型比較）
 
@@ -117,7 +119,7 @@
 - 共用固定切分：8,100 train／900 validation。
 - 驗證參考：`weighted_sqrt`；Kaggle 候選：`weighted_quarter`。
 - 後續新方法共同控制組：`weighted_half_epoch_control`。
-- 最終交件版本：`尚未指定`。
+- 最終交件版本：`weighted_quarter`。
 - `saved_models/checkpoint/` 仍是 `baseline`；不要直接把它當成最佳交件模型。
 - `ensemble_lr2_lr3/` 是同組模型的初次分析；總表採用帶 CSV 的 `ensemble_lr2_lr3_submission/`，避免重複計數。
 - `smoke/` 僅驗證管線，`emoji_audit/`、`emoji_short_audit/` 僅盤點，不列入正式模型比較。

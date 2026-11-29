@@ -1,7 +1,8 @@
-"""Build a whitelist-only rehearsal ZIP for the registered single-model candidate."""
+"""Build a whitelist-only rehearsal (or, with --student-id, final) ZIP for the registered single-model candidate."""
 
 import argparse
 import json
+import re
 import shutil
 import zipfile
 from pathlib import Path
@@ -11,9 +12,19 @@ from tools.verify_package import digest, verify
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def package_plan(candidate, student_id=None):
+    """Return (package name, README source, purpose, student id) for rehearsal or final builds."""
+    if student_id is None:
+        return f"HW3_rehearsal_{candidate}", "docs/Package_README.md", "rehearsal; not final submission", None
+    if not isinstance(student_id, str) or not re.fullmatch(r"[0-9]+", student_id):
+        raise ValueError("student id must be digits only")
+    return f"HW3_{student_id}", "docs/Submission_README.md", "final submission", student_id
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--student-id", help="digits only; builds the final HW3_{student_id} package")
     args = parser.parse_args()
     destination = args.output_dir.resolve()
     if not destination.is_relative_to(ROOT / "outputs") or destination.exists():
@@ -21,6 +32,7 @@ def main():
     registry = json.loads((ROOT / "experiments/registry.json").read_text(encoding="utf-8"))
     snapshot = json.loads((ROOT / "experiments/snapshot.json").read_text(encoding="utf-8"))
     candidate = registry["kaggle_candidate"]
+    package_name, readme_source, purpose, student_id = package_plan(candidate, args.student_id)
     entry = next(r for r in registry["runs"] if r["id"] == candidate)
     run = next(r for r in snapshot["runs"] if r["id"] == candidate)
     if entry["kind"] != "single" or len(entry["checkpoints"]) != 1:
@@ -41,16 +53,15 @@ def main():
         "main.py", "requirements.txt", "requirements/train.txt", "requirements/eda.txt", "requirements/lock.txt",
         "src/__init__.py", "src/training.py", "src/eda.py", "src/preprocessing.py", "src/model_source.py",
         "dataset/dataset.csv", "dataset/benchmark.csv", "outputs/eda/split.json")}
-    sources.update({"README.md": "docs/Package_README.md", "verify_package.py": "tools/verify_package.py",
+    sources.update({"README.md": readme_source, "verify_package.py": "tools/verify_package.py",
                     "reference/predictions.csv": run["predictions"]})
     sources.update({f"saved_models/checkpoint/{name}": f"{checkpoint}/{name}" for name in expected})
     sources.update({f"training_artifacts/{name}": f"{entry['output']}/{name}" for name in
                     ("curves.png", "history.json", "run_config.json", "summary.json", "environment.json")})
-    package_name = f"HW3_rehearsal_{candidate}"
     package = destination / package_name
     package.mkdir(parents=True)
-    manifest = {"schema_version": 1, "purpose": "rehearsal; not final submission", "candidate": candidate,
-                "student_id": None, "release_candidate": registry["release_candidate"],
+    manifest = {"schema_version": 1, "purpose": purpose, "candidate": candidate,
+                "student_id": student_id, "release_candidate": registry["release_candidate"],
                 "source_checkpoint": checkpoint, "reference_predictions_sha256": run["predictions_sha256"],
                 "builder_sha256": digest(Path(__file__)), "files": {}}
     for relative, source in sources.items():

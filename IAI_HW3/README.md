@@ -13,7 +13,7 @@
 | Kaggle 單模型候選 | `outputs/weighted_quarter/checkpoint/` | 目前最高使用者回報；分數見實驗總表 |
 | 目前預設 checkpoint | `saved_models/checkpoint/` | **早期 baseline，尚未替換成交件版本** |
 
-已完成 12 個完整訓練、2 組集成。[FGSM C2](docs/reports/FGSM_High_Report.md) 驗證未改善，Kaggle 回報亦未超越首選，保留對照 CSV；停止本輪 FGSM 搜尋，保留 weighted_quarter 為首選。下一項為 weighted_quarter 的獨立封裝與乾淨環境推論演練；尚未啟動。
+已完成 12 個完整訓練、2 組集成。[FGSM C2](docs/reports/FGSM_High_Report.md) 驗證未改善，Kaggle 回報亦未超越首選，保留對照 CSV；停止本輪 FGSM 搜尋，保留 weighted_quarter 為首選。weighted_quarter 的學號交件包與乾淨環境推論已完成（見交件報告）；平台收件確認待使用者。
 
 ## 目錄與閱讀入口
 
@@ -151,5 +151,7 @@ python -m tools.compare_oof --a outputs/cv5_sqrt_oof --b outputs/cv5_quarter_oof
 工具核對既有 metadata、固定切分、混淆矩陣／Macro-F1、完整 checkpoint 檔案雜湊與 CSV 格式，不重新訓練或推論。`snapshot.json` 中目前程式碼的 hash 僅標示盤點時版本，不能證明歷史訓練使用了相同程式碼。只更新 registry 再重建總表，避免在多份文件重複維護完整分數。
 
 候選演練 ZIP、安裝與推論證據由 registry 的 `package_rehearsals` 登錄，總表會連同 hash 核對；重建與包內操作指令見 [封裝報告](docs/reports/Package_Rehearsal_Report.md)。演練不會自動設定 `release_candidate`。
+
+學號 112511120 的正式交件包（weighted_quarter）建置與乾淨環境驗證見 [交件報告](docs/reports/Submission_Package_Report.md)。
 
 Git 只保存程式、資料、文件、登錄及輕量 snapshot。權重、輸出和 `.venv` 約占 8 GiB，本次完整保留；另行備份模型與 CSV，Git 並不包含它們。交件封裝依 [課程要求與清單](docs/HW3_Work_Plan.md)，不要直接壓縮整個開發工作區。

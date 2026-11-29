@@ -524,12 +524,16 @@ def render(snapshot):
                              f"{val['fp32']['metrics']['macro_f1']:.4%}；驗證／benchmark 標籤差異 "
                              f"{val['comparison']['label_disagreements']}／{bench['comparison']['label_disagreements']} 筆。")
     if snapshot["package_rehearsals"]:
-        lines += ["", "## 候選封裝演練", ""]
+        lines += ["", "## 候選封裝演練與交件包", ""]
         for package in snapshot["package_rehearsals"]:
             result = package["results"]
+            final = bool(result.get("student_id"))
+            note = ("此為學號交件包的乾淨環境驗證，平台收件仍待使用者確認。" if final
+                    else "此為演練，尚非最終交件。")
             lines.append(f"- [{package['run_id']} 獨立封裝](../{package['report']})：新 venv 安裝、乾淨解壓推論通過，"
-                         "1,000 筆與原 CSV 完全相同；此為演練，尚非最終交件。")
-            lines.append(f"- [演練 ZIP](../{result['archive']})；SHA-256 前 12 碼 `{result['archive_sha256'][:12]}`。")
+                         f"1,000 筆與原 CSV 完全相同；{note}")
+            lines.append(f"- [{'交件' if final else '演練'} ZIP](../{result['archive']})；"
+                         f"SHA-256 前 12 碼 `{result['archive_sha256'][:12]}`。")
     if snapshot.get("checkpoint_ensembles"):
         lines += ["", "## 檢查點等權集成（固定切分；不列入上方單模型比較）", "",
                   "| 集成 | 成員 | 驗證 Macro-F1 | Kaggle | 與 Kaggle 候選不同筆數 | CSV | CSV SHA-256（前 12 碼） |",

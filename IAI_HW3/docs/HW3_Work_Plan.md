@@ -72,11 +72,11 @@ HW3_{student_id}/
 - [x] 整理 14 個正式實驗候選的 metadata、checkpoint hash 與 1,000 筆 CSV 對應（半輪控制組 CSV 與既有版本相同）。
 - [x] 完成兩個保留候選的 AMP／FP32 一致性實測：標籤均相同，採 FP32 正式單模型推論（[證據](reports/Precision_Audit_Report.md)）；新候選 weighted_quarter 僅在[訓練報告](reports/Quarter_Weight_Report.md)記錄驗證集 900 筆 AMP／FP32 檢查（標籤差異 0、F1 均 91.9119%）；未跑 benchmark AMP 比較，亦不屬 precision_audit_20261115。
 - [x] 原候選 weighted_lr3e5 已完成獨立封裝與乾淨環境推論演練（非正式交件）。
-- [ ] 新候選 weighted_quarter 的獨立封裝與乾淨環境推論演練。
-- [ ] 確定最終模型及對應 Kaggle CSV，在 registry 設定 `release_candidate`。
-- [ ] 在獨立的 `HW3_{student_id}/` 放入選定 checkpoint、必要程式、資料與曲線。
-- [ ] 從乾淨解壓目錄照交件 README 安裝並推論，核對結果與原 CSV。
-- [ ] 核對 ZIP 內容、學號、E3 檔名，以及 Kaggle 選定版本。
+- [x] 新候選 weighted_quarter 的獨立封裝與乾淨環境推論已隨正式交件包完成（[報告](reports/Submission_Package_Report.md)）。
+- [x] 確定最終模型 weighted_quarter 及對應 Kaggle CSV，registry `release_candidate` 已設定（[報告](reports/Submission_Package_Report.md)）。
+- [x] 在獨立的 `HW3_112511120/` 放入選定 checkpoint、必要程式、資料與曲線（[報告](reports/Submission_Package_Report.md)）。
+- [x] 從乾淨解壓目錄照交件 README 安裝並推論，核對結果與原 CSV 逐位元組相同（[報告](reports/Submission_Package_Report.md)）。
+- [ ] 核對 ZIP 內容、學號、E3 檔名，以及 Kaggle 選定版本。（ZIP 內容與學號資料夾已核對；E3 檔名與 Kaggle 選定版本待使用者確認。）
 - [ ] 由使用者確認 E3／Kaggle 收到正確版本；記錄回執及時間。
 
 研究目標、流程正確與交件完成分開判定；現階段完成實驗／檔案盤點、精度核對及候選封裝演練，並非最終交件。
