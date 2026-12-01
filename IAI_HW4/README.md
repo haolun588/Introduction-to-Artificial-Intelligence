@@ -1,0 +1,19 @@
+# IAI HW4：AI 生成圖片偵測
+
+工作規範：[`AGENTS.md`](AGENTS.md)（開工前必讀）
+作業規格：[`docs/HW4_Spec.md`](docs/HW4_Spec.md)
+實驗總表：[`docs/Experiment_Results.md`](docs/Experiment_Results.md)
+
+## 目前狀態
+- 已完成：子專案骨架與規範；資料集已下載到 `dataset/`；`.venv` 與 `requirements.txt`；資料稽核（`scripts/data_audit.py` → `outputs/data_audit/`）；固定切分（`scripts/make_split.py` → `splits/split_seed42_val15.csv`）。
+- 進行中：前處理設計，見 [`docs/Preprocessing_Plan.md`](docs/Preprocessing_Plan.md)。
+- 待辦：baseline。
+- 截止：2026/12/21（一）23:59（Kaggle 與 E3）。
+
+## 目錄
+- `dataset/`：課程資料（不進 Git）
+- `outputs/<run_id>/`：實驗產物（不進 Git）
+- `saved_models/`：繳交用權重（不進 Git）
+- `docs/`：規格摘要與實驗紀錄
+- `scripts/`：資料稽核與切分腳本
+- `splits/`：固定切分檔（進 Git）
