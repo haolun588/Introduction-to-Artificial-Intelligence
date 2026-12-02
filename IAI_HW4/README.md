@@ -7,7 +7,7 @@
 ## 目前狀態
 - 已完成：子專案骨架與規範；資料集已下載到 `dataset/`；`.venv` 與 `requirements.txt`；資料稽核（`scripts/data_audit.py` → `outputs/data_audit/`）；固定切分（`scripts/make_split.py` → `splits/split_seed42_val15.csv`）；E1 baseline 兩 seed（val 整體約 0.98，Kaggle 未知）。
 - 進行中：E1 檢討完成，待決定是否上傳 Kaggle；前處理已定案，見 [`docs/Preprocessing_Plan.md`](docs/Preprocessing_Plan.md)。
-- 待辦：E2 退化增強。
+- E2 已完成（退化增強，不採用，Kaggle 0.7780）；下一步 E2b（短邊縮放至 224）。
 - 截止：2026/12/21（一）23:59（Kaggle 與 E3）。
 
 ## 目錄
