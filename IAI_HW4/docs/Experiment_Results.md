@@ -4,14 +4,16 @@ Kaggle 分數未知時記為「未知」。驗證 accuracy 需分列整體／cle
 
 | run_id | 日期 | 假設／主要變因 | val 整體 | clean | jpeg | blur | lowres | Kaggle | 備註 |
 |---|---|---|---|---|---|---|---|---|---|
+| e1_v0_s42 | 2026-12-02 | v0 baseline（seed 42），best epoch 24/30 | 0.9798 | 0.9868 | 0.750 | 0.817 | 0.767 | 未知 | clean_png 0.9667（n=420）；測試預測 label=1 比例 0.428 |
+| e1_v0_s43 | 2026-12-02 | v0 baseline（seed 43），best epoch 30/30 | 0.9807 | 0.9874 | 0.800 | 0.867 | 0.700 | 未知 | clean_png 0.9643（n=420）；測試預測 label=1 比例 0.424 |
 
-（尚無實驗）
+n：整體 5,400／clean 5,220／jpeg 60／blur 60／lowres 60。產物 `outputs/e1_v0_s4{2,3}/`，commit 352e808。
 
 ## 待做實驗佇列
 
 依序執行；調整時寫出觸發理由（見 `AGENTS.md` 第 7.3 節）。
 
-狀態：規劃中，全部尚未執行（2026-12-01 擬定）。以下設定皆為推測，未經實驗驗證；前處理已依稽核定案（見 `docs/Preprocessing_Plan.md`）。
+狀態：E1 已完成（2026-12-02）；其餘尚未執行。以下設定皆為推測，未經實驗驗證；前處理已依稽核定案（見 `docs/Preprocessing_Plan.md`）。
 
 ### v0 baseline 設定
 
@@ -32,7 +34,7 @@ Kaggle 分數未知時記為「未知」。驗證 accuracy 需分列整體／cle
 
 | # | run 名稱（暫定） | 主要變因 | 假設／預期 | 對照組 |
 |---|---|---|---|---|
-| E1 | v0 ×2 seed | 無（baseline） | 量測 seed 雜訊（AGENTS.md 7.2） | — |
+| E1 ✅ | v0 ×2 seed | 無（baseline） | 量測 seed 雜訊（AGENTS.md 7.2） | — |
 | E2 | v0 + 退化增強 | 隨機 JPEG 再壓縮（品質 60–100）、高斯模糊（σ 0–2）、下採樣再放大，各約 10–20% 機率；參考 Wang et al. 2020（CNNSpot）Blur+JPEG 增強 | jpeg／blur／lowres 子集與 Kaggle 上升，clean 可能小降 | E1 |
 | E2b | v0 前處理 (B) | 短邊縮放至 224 再裁切 | 檢驗縮放是否抹掉有用高頻；對照 clean-PNG 子集與 Kaggle | E1 |
 | E3 | + NPR 輸入分支 | 輸入改為 `x - upsample(downsample(x))` 或與原圖並聯；概念取自 Tan et al. CVPR 2024，自行實作並於 README 註明 | 生成器上採樣留下共通痕跡，有助未見生成器；validation 未必反映，需看 Kaggle | E2 或 E2' 中採用者 |
@@ -47,4 +49,12 @@ E2' 已移除：稽核確認兩類 JPEG 品質皆為 96，無壓縮捷徑。
 
 每輪實驗結束後依 `AGENTS.md` 第 7.4 節格式新增一筆，新的放在最上面。
 
-（尚無紀錄）
+### e1_v0（seeds 42、43；2026-12-02）
+- 合規：1–6 通過。證據：`rg "torchvision.models|timm|pretrained|from_pretrained|hub.load" . -g "*.py" -g "!.venv"` 無命中；`rg -n "submission" train.py` 無命中；inference.py 經主會話審查，僅 `model.eval()`＋`torch.no_grad()` 前向推論；兩 run 皆用 `splits/split_seed42_val15.csv`（train 30,600／val 5,400，交集 0），val_predictions 5,400 列且全屬 val；config 存 seed、commit 352e808；測試預測 CSV 各 10,000 列、id 與順序同 `dataset/submission_labels.csv`、無重複、label ∈ {0,1}；未提交 Kaggle／E3。
+- 結果（best epoch，s42／s43）：整體 0.9798／0.9807（n=5,400）；clean 0.9868／0.9874（n=5,220）；clean_png 0.9667／0.9643（n=420）；jpeg 0.750／0.800（n=60）；blur 0.817／0.867（n=60）；lowres 0.767／0.700（n=60）。對照：無（baseline）。雜訊估計（兩 seed 差）：整體 ±0.1pp、clean ±0.1pp、clean_png ±0.3pp、退化子集 ±5–7pp（3–4 張）。兩 seed 機率平均：整體 0.9819、clean 0.9883，增益在雜訊內。
+- 假設判定：支持（量測雜訊的目的達成）— 整體雜訊約 0.1pp，退化子集雜訊約 5–7pp，之後退化子集的差值須超過此幅度才可下結論。
+- 訓練過程與異常：兩 seed 曲線幾乎一致；第 2 epoch val 皆為 0.50（EMA 起步加 warmup 期間，屬預期），之後穩定上升，約第 24 epoch 起整體持平，train loss 持續下降至約 0.045，未見明顯過擬合；未觸發 early stopping，s43 最佳在最後一個 epoch。每 epoch 約 355–365 秒，單 seed 約 3 小時。無 bug。
+- 錯誤分布：clean_png 錯誤偏向真圖誤判為假（真 0.938／假 0.99，n=210／210）；lowres 偏向漏抓假圖（假 0.57–0.67，n=30）；jpeg 兩類皆約 0.73–0.83。
+- 泛化風險：val 只含已見生成器。測試集預測 label=1 比例僅 0.42–0.43，且兩 seed 在測試集的 label 一致率僅 0.895（val 上兩 seed 幾乎一致），表示模型在測試集（含 2 個未見生成器與隨機退化）不確定性高；推測未見生成器的假圖較多被判為真（未驗證：測試集真假比例未知）。預期 Kaggle 明顯低於 val。
+- 決定：維持 — 本輪不調整：無觸發條件（尚無 Kaggle 分數；單一 seed 或單次 Kaggle 分數不能單獨觸發轉向）。下一個實驗為 E2（退化增強），直接針對最弱的退化子集。建議先上傳 e1_v0_s42 取得第一筆 val↔Kaggle 對照（待使用者授權）。
+- 佇列變更：無。
