@@ -7,25 +7,28 @@ Kaggle 分數未知時記為「未知」。驗證 accuracy 需分列整體／cle
 | e1_v0_s42 | 2026-12-02 | v0 baseline（seed 42），best epoch 24/30 | 0.9798 | 0.9868 | 0.750 | 0.817 | 0.767 | 0.7903 | clean_png 0.9667（n=420）；測試預測 label=1 比例 0.428；2026-12-02 使用者上傳 `outputs/e1_v0_s42/submission_labels.csv` |
 | e1_v0_s43 | 2026-12-02 | v0 baseline（seed 43），best epoch 30/30 | 0.9807 | 0.9874 | 0.800 | 0.867 | 0.700 | 未知 | clean_png 0.9643（n=420）；測試預測 label=1 比例 0.424 |
 | e2_degaug_s42 | 2026-12-03 | v0 + 退化增強（--degrade-aug，參數見 outputs/e2_degaug_s42/config.json），best epoch 30/30 | 0.9739 | 0.9799 | 0.750 | 0.817 | 0.833 | 0.7780 | clean_png 0.9238（n=420）；測試預測 label=1 比例 0.455；2026-12-03 使用者上傳，當日第 1 次 |
+| e2b_resize_s42 | 2026-12-03 | 前處理 (B)：短邊縮放至 224 再裁切（--preproc resize），best epoch 28/30 | 0.9935 | 0.9977 | 0.833 | 0.933 | 0.850 | 未知 | clean_png 1.0000（n=420）；測試預測 label=1 比例 0.329；commit 5ccfe8b；尚未上傳 |
 
 n：整體 5,400／clean 5,220／jpeg 60／blur 60／lowres 60。產物 `outputs/e1_v0_s4{2,3}/`，commit 352e808。
 
 ### 合成退化驗證（validation clean，n=5220）
 
-來源 `outputs/e1_v0_s42_degval/`、`outputs/e2_degaug_s42_degval/`。
+來源 `outputs/e1_v0_s42_degval/`、`outputs/e2_degaug_s42_degval/`、`outputs/e2b_resize_s42_degval/`。
 
-| 版本 | e1_v0_s42 | e2_degaug_s42 | 差值 |
-|---|---|---|---|
-| none | 0.9868 | 0.9799 | −0.69pp |
-| jpeg85 | 0.8151 | 0.8992 | +8.41pp |
-| blur1 | 0.7577 | 0.8667 | +10.90pp |
-| lowres2 | 0.6925 | 0.8676 | +17.51pp |
+| 版本 | e1_v0_s42 | e2_degaug_s42 | e2b_resize_s42 | e2b − e1 |
+|---|---|---|---|---|
+| none | 0.9868 | 0.9799 | 0.9977 | +1.09pp |
+| jpeg85 | 0.8151 | 0.8992 | 0.8000 | −1.51pp |
+| blur1 | 0.7577 | 0.8667 | 0.8623 | +10.46pp |
+| lowres2 | 0.6925 | 0.8676 | 0.7416 | +4.91pp |
+
+注意：退化在各模型自己的前處理之後套用，E2b 是先縮至 224 再退化（與作業資料流程一致），E1／E2 是原解析度裁切後退化，兩者的合成退化分數不是完全相同的輸入。E2b jpeg85 的 PNG 子集僅 0.5833（n=420，E1 0.7214），錯誤集中在假圖被判為真（label 1 0.6375）。
 
 ## 待做實驗佇列
 
 依序執行；調整時寫出觸發理由（見 `AGENTS.md` 第 7.3 節）。
 
-狀態：E1 已完成（2026-12-02）；E2 已完成（2026-12-03，不採用）；下一步 E2b，其餘尚未執行。以下設定皆為推測，未經實驗驗證；前處理已依稽核定案（見 `docs/Preprocessing_Plan.md`）。
+狀態：E1 已完成（2026-12-02）；E2 已完成（2026-12-03，不採用）；E2b 已完成（2026-12-03，採用為新 baseline，Kaggle 待上傳）；下一步 E2c，其餘尚未執行。以下設定皆為推測，未經實驗驗證；前處理已依稽核定案（見 `docs/Preprocessing_Plan.md`）。
 
 ### v0 baseline 設定
 
@@ -48,9 +51,9 @@ n：整體 5,400／clean 5,220／jpeg 60／blur 60／lowres 60。產物 `outputs
 |---|---|---|---|---|
 | E1 ✅ | v0 ×2 seed | 無（baseline） | 量測 seed 雜訊（AGENTS.md 7.2） | — |
 | E2 ✅（不採用，見每輪檢討） | v0 + 退化增強 | 隨機 JPEG 再壓縮（品質 60–100）、高斯模糊（σ 0–2）、下採樣再放大，各約 10–20% 機率；參考 Wang et al. 2020（CNNSpot）Blur+JPEG 增強 | jpeg／blur／lowres 子集與 Kaggle 上升，clean 可能小降 | E1 |
-| E2b | v0 前處理 (B) | 短邊縮放至 224 再裁切 | 檢驗縮放是否抹掉有用高頻；對照 clean-PNG 子集與 Kaggle | E1 |
+| E2b ✅（採用） | v0 前處理 (B) | 短邊縮放至 224 再裁切 | 檢驗縮放是否抹掉有用高頻；對照 clean-PNG 子集與 Kaggle | E1 |
 | E2c | E2b 前處理 + 退化增強 | E2b 前處理（短邊縮至 224），退化順序比照作業資料（先縮至 224 再退化，參數同 E2） | 觸發理由：E2 合成退化有效但與作業退化流程不符；224 PNG 子集為 E1／E2 共同弱點 | E2b |
-| E3 | + NPR 輸入分支 | 輸入改為 `x - upsample(downsample(x))` 或與原圖並聯；概念取自 Tan et al. CVPR 2024，自行實作並於 README 註明 | 生成器上採樣留下共通痕跡，有助未見生成器；validation 未必反映，需看 Kaggle | E2 或 E2' 中採用者 |
+| E3 | + NPR 輸入分支 | 輸入改為 `x - upsample(downsample(x))` 或與原圖並聯；概念取自 Tan et al. CVPR 2024，自行實作並於 README 註明 | 生成器上採樣留下共通痕跡，有助未見生成器；validation 未必反映，需看 Kaggle | E2b 或 E2c 中採用者 |
 | E4 | + 推論 TTA | 多裁切＋翻轉取平均（不更新參數，合規） | 小幅穩定增益 | 最佳單模 |
 | E5 | 集成 | 不同 seed／fold 模型平均（沿用 HW3 經驗） | 穩定增益 | 最佳單模＋TTA |
 
@@ -61,6 +64,15 @@ E2' 已移除：稽核確認兩類 JPEG 品質皆為 96，無壓縮捷徑。
 ## 每輪檢討
 
 每輪實驗結束後依 `AGENTS.md` 第 7.4 節格式新增一筆，新的放在最上面。
+
+### e2b_resize_s42（2026-12-03）
+- 合規：1–6 通過（`rg "torchvision.models|timm|pretrained|from_pretrained|hub.load" . -g "*.py" -g "!.venv"` 無命中；`rg -n "submission" train.py` 無命中；config 與 checkpoint 內 config 一致：preproc=resize、seed=42、git_commit=5ccfe8b、split_csv=splits\split_seed42_val15.csv；val_predictions 5,400 列，id 集合等於切分檔 val，train／val 交集 0；submission CSV 由 `inference.py --checkpoint outputs/e2b_resize_s42/best.pth --output outputs/e2b_resize_s42/submission_labels.csv` 產生，10,000 列、id 與順序同 `dataset/submission_labels.csv`、與 submission/ 檔名一一對應、無重複、label∈{0,1}；推論依 checkpoint config 使用 preproc=resize；未提交 Kaggle／E3）
+- 結果（best epoch 28）：整體 0.9935（5400）／clean 0.9977（5220）／jpeg 0.833（60）／blur 0.933（60）／lowres 0.850（60）／clean_png 1.0000（420）；對照 e1_v0_s42：整體 +1.37pp、clean +1.09pp、jpeg +8.3pp、blur +11.7pp、lowres +8.3pp、clean_png +3.3pp；雜訊估計：整體／clean ±0.1pp、clean_png ±0.3pp、退化子集 ±5–7pp。合成退化驗證（clean val n=5220）對照 E1：jpeg85 −1.5pp、blur1 +10.5pp、lowres2 +4.9pp（輸入流程不同，見上方註記）。Kaggle 未知。
+- 假設判定：否定「縮放會抹掉有用高頻」— 就已見生成器的 validation 而言，短邊縮至 224 反而全面提升，整體與 clean_png 增益遠超雜訊，三個真實退化子集皆升（n=60，幅度略超雜訊，保守看待）。推測原因：作業資料的退化樣本與 224 PNG 皆在 224 尺度，訓練與測試尺度一致比保留原解析度高頻更重要（未驗證）。
+- 訓練過程與異常：30 epoch 跑滿，未觸發 early stopping，best=28，epoch 22 起整體持平於 0.991–0.994；前期收斂較 E1 慢（epoch 3 整體 0.737 vs 0.865），epoch 10–11 反超；train loss 最終 0.016（E1 約 0.045），train acc 0.995，val 未下降，未見過擬合。每 epoch 約 382 秒，總計約 3.2 小時。無 bug。
+- 泛化風險：測試集預測 label=1 比例 0.329，明顯低於 E1 0.428／E2 0.455，與 E1 的 label 一致率 0.809、與 E2 0.795；表示 E2b 在測試集更傾向判為真圖，若測試集真假約各半，可能是未見生成器或測試退化被判為真（推測，未驗證）。合成 jpeg85 下 PNG 子集僅 0.583、假圖召回 0.638，JPEG 退化仍是弱點。validation 增益未必轉為 Kaggle 增益（E1 val 0.98 vs Kaggle 0.79），需 Kaggle 分數確認。僅單一 seed。
+- 決定：採用 — 達 7.3 採用門檻：整體增益 +1.37pp 遠超雜訊 ±0.1pp，且無任一真實退化子集出現超出雜訊的下降。E2b 前處理（--preproc resize）成為新 baseline。保留條件：若 Kaggle 分數明顯低於 E1（0.7903），回頭檢討測試集預測分布偏移，但單次 Kaggle 分數不單獨觸發轉向。
+- 佇列變更：E3 依賴改為「E2b 或 E2c 中採用者」；E2c 照原規劃以 E2b 為對照。建議使用者上傳 `outputs/e2b_resize_s42/submission_labels.csv`（待授權）。
 
 ### e2_degaug_s42（2026-12-03）
 - 合規：1–6 通過（rg "torchvision.models|timm|pretrained|from_pretrained|hub.load" 無命中；config.json split_csv=splits\split_seed42_val15.csv、degrade_aug=true、含 degrade_params；submission CSV 10,000 列、id 與 submission/ 檔名一一對應、無重複、label∈{0,1}，由 inference.py 產生未手改；Kaggle 由使用者於 2026-12-03 上傳，當日第 1 次）
