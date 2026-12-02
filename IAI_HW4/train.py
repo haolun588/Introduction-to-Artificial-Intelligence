@@ -5,6 +5,7 @@ inference.py 會從本檔 import DetectorNet 與驗證轉換。
 """
 import argparse
 import csv
+import functools
 import json
 import math
 import os
@@ -58,8 +59,51 @@ def val_transform(img):
     return _to_tensor_uint8(img)
 
 
-def train_transform(img):
-    """訓練：轉 RGB、必要時放大、隨機裁切 224（不縮放）、水平翻轉 p=0.5、隨機灰階 p=0.1（仍 3 通道）。"""
+DEGRADE_PARAMS = dict(
+    p_jpeg=1 / 6, jpeg_quality=(75, 95),
+    p_blur=1 / 6, blur_sigma=(0.5, 1.5),
+    p_lowres=1 / 6, lowres_p_k2=0.6, lowres_k_range=(2.0, 4.0),
+    lowres_down=["BOX", "BILINEAR", "BICUBIC", "LANCZOS"], lowres_up=["BILINEAR", "BICUBIC"],
+    p_none=1 / 2,
+)
+
+
+class RandomDegradation:
+    """對 PIL 影像隨機套用至多一種退化（JPEG／高斯模糊／低解析度），模擬作業的 jpeg／blur／lowres 子集。
+    使用 python random 模組（DataLoader worker 由 worker_init_fn 依 seed 設定）。"""
+
+    def __init__(self, params=DEGRADE_PARAMS):
+        self.p = params
+        self.down = [getattr(Image, n) for n in params["lowres_down"]]
+        self.up = [getattr(Image, n) for n in params["lowres_up"]]
+
+    def __call__(self, img):
+        import io
+        from PIL import ImageFilter
+        p = self.p
+        r = random.random()
+        if r < p["p_jpeg"]:
+            buf = io.BytesIO()
+            img.save(buf, format="JPEG", quality=random.randint(*p["jpeg_quality"]))
+            buf.seek(0)
+            with Image.open(buf) as im:
+                return im.convert("RGB")
+        r -= p["p_jpeg"]
+        if r < p["p_blur"]:
+            return img.filter(ImageFilter.GaussianBlur(radius=random.uniform(*p["blur_sigma"])))
+        r -= p["p_blur"]
+        if r < p["p_lowres"]:
+            k = 2.0 if random.random() < p["lowres_p_k2"] else random.uniform(*p["lowres_k_range"])
+            w, h = img.size
+            small = max(1, round(w / k))
+            img = img.resize((small, small), random.choice(self.down))
+            return img.resize((w, h), random.choice(self.up))
+        return img
+
+
+def train_transform(img, degrade=None):
+    """訓練：轉 RGB、必要時放大、隨機裁切 224（不縮放）、水平翻轉 p=0.5、隨機灰階 p=0.1（仍 3 通道）。
+    degrade 不為 None 時，在上述之後、轉 tensor 之前套用（預設關閉，RNG 消耗與舊版相同）。"""
     img = _to_rgb_min224(img)
     w, h = img.size
     left = np.random.randint(0, w - IMG_SIZE + 1)
@@ -69,6 +113,8 @@ def train_transform(img):
         img = img.transpose(Image.FLIP_LEFT_RIGHT)
     if np.random.rand() < 0.1:
         img = img.convert("L").convert("RGB")
+    if degrade is not None:
+        img = degrade(img)
     return _to_tensor_uint8(img)
 
 
@@ -276,6 +322,7 @@ def main():
     ap.add_argument("--patience", type=int, default=8)
     ap.add_argument("--ema-decay", type=float, default=0.999)
     ap.add_argument("--num-workers", type=int, default=8)
+    ap.add_argument("--degrade-aug", action="store_true", help="訓練時隨機套用 JPEG／模糊／低解析度退化（預設關閉）")
     ap.add_argument("--limit-train-batches", type=int, default=0)
     ap.add_argument("--limit-val-batches", type=int, default=0)
     args = ap.parse_args()
@@ -294,6 +341,8 @@ def main():
     config.update(torch_version=str(torch.__version__), split_csv=SPLIT_CSV, git_commit=git_hash(), img_size=IMG_SIZE,
                   cudnn_benchmark=True, deterministic=False,
                   note="cudnn.benchmark=True，非完全確定性；EMA 對參數與 BN 浮點 buffer（running_mean/var）做指數平均，num_batches_tracked 直接複製")
+    if args.degrade_aug:
+        config["degrade_params"] = DEGRADE_PARAMS
     with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2, ensure_ascii=False)
     log("config:", json.dumps(config, ensure_ascii=False))
@@ -317,7 +366,8 @@ def main():
     kw = dict(num_workers=nw, pin_memory=True, worker_init_fn=worker_init_fn)
     if nw > 0:
         kw.update(persistent_workers=True, prefetch_factor=4)
-    tr_loader = DataLoader(TrainImageDataset(df_tr, name_map, train_transform), batch_size=args.batch_size,
+    tr_tf = functools.partial(train_transform, degrade=RandomDegradation()) if args.degrade_aug else train_transform
+    tr_loader = DataLoader(TrainImageDataset(df_tr, name_map, tr_tf), batch_size=args.batch_size,
                            shuffle=True, drop_last=True, generator=g, **kw)
     va_loader = DataLoader(TrainImageDataset(df_va, name_map, val_transform), batch_size=args.batch_size * 2,
                            shuffle=False, **kw)
