@@ -31,7 +31,9 @@ GROUPS = ["overall", "clean", "jpeg", "blur", "lowres", "clean_png"]
 
 
 # ----------------------------------------------------------------------------
-# 前處理（所有圖轉 RGB；短邊 < 224 先等比 bicubic 放大；訓練不縮放直接裁切）
+# 前處理（所有圖轉 RGB），由 --preproc 選擇：
+#   crop（預設，E1/E2）：短邊 < 224 才等比 bicubic 放大，否則不縮放，直接裁切 224
+#   resize（E2b）：短邊不論大小一律等比 bicubic 縮放到恰為 224，再裁切 224
 # 轉換輸出 uint8 CHW tensor，正規化在 GPU 上以 normalize_batch 完成（數學上等同 ToTensor+Normalize）
 # ----------------------------------------------------------------------------
 def _to_rgb_min224(img):
@@ -45,14 +47,34 @@ def _to_rgb_min224(img):
     return img
 
 
+def _to_rgb_short224(img):
+    """轉 RGB，短邊一律等比縮放到 224（bicubic；縮小時 PIL 會做抗鋸齒）；短邊已為 224 則不縮放。"""
+    img = img.convert("RGB")
+    w, h = img.size
+    m = min(w, h)
+    if m != IMG_SIZE:
+        s = IMG_SIZE / m
+        nw, nh = max(IMG_SIZE, int(round(w * s))), max(IMG_SIZE, int(round(h * s)))
+        img = img.resize((nw, nh), Image.BICUBIC)
+    return img
+
+
+def _prep(img, preproc):
+    if preproc == "crop":
+        return _to_rgb_min224(img)
+    if preproc == "resize":
+        return _to_rgb_short224(img)
+    raise ValueError(f"未知的 preproc：{preproc}")
+
+
 def _to_tensor_uint8(img):
     arr = np.asarray(img, dtype=np.uint8)
     return torch.from_numpy(arr.copy()).permute(2, 0, 1).contiguous()
 
 
-def val_transform(img):
-    """驗證／推論：轉 RGB、必要時放大、中心裁切 224，無隨機性。回傳 uint8 3x224x224。"""
-    img = _to_rgb_min224(img)
+def val_transform(img, preproc="crop"):
+    """驗證／推論：依 preproc 轉 RGB 並縮放（crop：必要時放大；resize：短邊縮放到 224），中心裁切 224，無隨機性。回傳 uint8 3x224x224。"""
+    img = _prep(img, preproc)
     w, h = img.size
     left, top = (w - IMG_SIZE) // 2, (h - IMG_SIZE) // 2
     img = img.crop((left, top, left + IMG_SIZE, top + IMG_SIZE))
@@ -101,10 +123,10 @@ class RandomDegradation:
         return img
 
 
-def train_transform(img, degrade=None):
-    """訓練：轉 RGB、必要時放大、隨機裁切 224（不縮放）、水平翻轉 p=0.5、隨機灰階 p=0.1（仍 3 通道）。
+def train_transform(img, degrade=None, preproc="crop"):
+    """訓練：依 preproc 轉 RGB 並縮放（crop：必要時放大；resize：短邊縮放到 224）、隨機裁切 224（不縮放）、水平翻轉 p=0.5、隨機灰階 p=0.1（仍 3 通道）。
     degrade 不為 None 時，在上述之後、轉 tensor 之前套用（預設關閉，RNG 消耗與舊版相同）。"""
-    img = _to_rgb_min224(img)
+    img = _prep(img, preproc)
     w, h = img.size
     left = np.random.randint(0, w - IMG_SIZE + 1)
     top = np.random.randint(0, h - IMG_SIZE + 1)
@@ -256,9 +278,9 @@ class Logger:
         self.f.flush()
 
 
-def compute_norm(df_train, name_map, seed, n=3000, num_workers=8):
+def compute_norm(df_train, name_map, seed, n=3000, num_workers=8, preproc="crop"):
     sub = df_train.sample(n=min(n, len(df_train)), random_state=seed).sort_values("id")
-    ds = TrainImageDataset(sub, name_map, val_transform)
+    ds = TrainImageDataset(sub, name_map, functools.partial(val_transform, preproc=preproc))
     dl = DataLoader(ds, batch_size=100, shuffle=False, num_workers=num_workers)
     s = torch.zeros(3, dtype=torch.float64)
     s2 = torch.zeros(3, dtype=torch.float64)
@@ -323,6 +345,8 @@ def main():
     ap.add_argument("--ema-decay", type=float, default=0.999)
     ap.add_argument("--num-workers", type=int, default=8)
     ap.add_argument("--degrade-aug", action="store_true", help="訓練時隨機套用 JPEG／模糊／低解析度退化（預設關閉）")
+    ap.add_argument("--preproc", choices=["crop", "resize"], default="crop",
+                    help="crop：短邊<224 才放大再裁切（預設）；resize：短邊一律縮放到 224 再裁切")
     ap.add_argument("--limit-train-batches", type=int, default=0)
     ap.add_argument("--limit-val-batches", type=int, default=0)
     args = ap.parse_args()
@@ -354,7 +378,7 @@ def main():
     name_map = build_name_map()
     log(f"train={len(df_tr)} val={len(df_va)}")
 
-    mean, std = compute_norm(df_tr, name_map, args.seed, num_workers=args.num_workers)
+    mean, std = compute_norm(df_tr, name_map, args.seed, num_workers=args.num_workers, preproc=args.preproc)
     norm = {"mean": mean, "std": std}
     with open(os.path.join(out_dir, "norm.json"), "w") as f:
         json.dump(norm, f, indent=2)
@@ -366,10 +390,12 @@ def main():
     kw = dict(num_workers=nw, pin_memory=True, worker_init_fn=worker_init_fn)
     if nw > 0:
         kw.update(persistent_workers=True, prefetch_factor=4)
-    tr_tf = functools.partial(train_transform, degrade=RandomDegradation()) if args.degrade_aug else train_transform
+    tr_tf = functools.partial(train_transform, degrade=RandomDegradation() if args.degrade_aug else None,
+                              preproc=args.preproc)
+    va_tf = functools.partial(val_transform, preproc=args.preproc)
     tr_loader = DataLoader(TrainImageDataset(df_tr, name_map, tr_tf), batch_size=args.batch_size,
                            shuffle=True, drop_last=True, generator=g, **kw)
-    va_loader = DataLoader(TrainImageDataset(df_va, name_map, val_transform), batch_size=args.batch_size * 2,
+    va_loader = DataLoader(TrainImageDataset(df_va, name_map, va_tf), batch_size=args.batch_size * 2,
                            shuffle=False, **kw)
     val_labels = df_va["label"].values.astype(np.int64)
     masks = group_masks(df_va)

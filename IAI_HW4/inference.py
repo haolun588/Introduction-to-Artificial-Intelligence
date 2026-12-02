@@ -17,15 +17,15 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
 class SubmissionDataset(Dataset):
-    def __init__(self, ids, img_dir):
-        self.ids, self.img_dir = ids, img_dir
+    def __init__(self, ids, img_dir, preproc="crop"):
+        self.ids, self.img_dir, self.preproc = ids, img_dir, preproc
 
     def __len__(self):
         return len(self.ids)
 
     def __getitem__(self, i):
         with Image.open(os.path.join(self.img_dir, self.ids[i] + ".png")) as im:
-            return val_transform(im), i
+            return val_transform(im, preproc=self.preproc), i
 
 
 def main():
@@ -49,9 +49,11 @@ def main():
     model.load_state_dict(ckpt["model"])
     model.eval()
     mean, std = ckpt["norm"]["mean"], ckpt["norm"]["std"]
+    preproc = ckpt.get("config", {}).get("preproc", "crop")
+    print(f"preproc={preproc}")
 
     ids = pd.read_csv(os.path.join(ROOT, "dataset", "submission_labels.csv"), dtype={"id": str})["id"].tolist()
-    dl = DataLoader(SubmissionDataset(ids, os.path.join(ROOT, "dataset", "submission")), batch_size=args.batch_size,
+    dl = DataLoader(SubmissionDataset(ids, os.path.join(ROOT, "dataset", "submission"), preproc), batch_size=args.batch_size,
                     shuffle=False, num_workers=args.num_workers)
     probs = np.zeros(len(ids), dtype=np.float64)
     with torch.no_grad():

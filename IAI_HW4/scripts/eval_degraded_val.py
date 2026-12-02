@@ -17,15 +17,15 @@ from torch.utils.data import DataLoader, Dataset
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from train import (IMG_SIZE, SPLIT_CSV, TRAIN_DIR, DetectorNet, _to_rgb_min224, _to_tensor_uint8,  # noqa: E402
+from train import (IMG_SIZE, SPLIT_CSV, TRAIN_DIR, DetectorNet, _prep, _to_tensor_uint8,  # noqa: E402
                    build_name_map, normalize_batch)
 
 VERSIONS = ["none", "jpeg85", "blur1", "lowres2"]
 
 
-def preprocess(img):
-    """與 val_transform 相同（轉 RGB、必要時放大、中心裁切 224），但回傳 PIL。"""
-    img = _to_rgb_min224(img)
+def preprocess(img, preproc="crop"):
+    """與 val_transform 相同（依 preproc 轉 RGB 並縮放、中心裁切 224），但回傳 PIL。"""
+    img = _prep(img, preproc)
     w, h = img.size
     left, top = (w - IMG_SIZE) // 2, (h - IMG_SIZE) // 2
     return img.crop((left, top, left + IMG_SIZE, top + IMG_SIZE))
@@ -48,15 +48,15 @@ def degrade(img, version):
 
 
 class DegDataset(Dataset):
-    def __init__(self, df, name_map):
-        self.ids, self.name_map = df["id"].tolist(), name_map
+    def __init__(self, df, name_map, preproc="crop"):
+        self.ids, self.name_map, self.preproc = df["id"].tolist(), name_map, preproc
 
     def __len__(self):
         return len(self.ids)
 
     def __getitem__(self, i):
         with Image.open(os.path.join(TRAIN_DIR, self.name_map[self.ids[i]])) as im:
-            base = preprocess(im)
+            base = preprocess(im, self.preproc)
         xs = torch.stack([_to_tensor_uint8(degrade(base, v)) for v in VERSIONS])  # (V,3,H,W)
         return xs, i
 
@@ -90,13 +90,15 @@ def main():
     model.load_state_dict(ckpt["model"])  # 與 inference.py 相同：checkpoint 的 "model"（EMA 權重）
     model.eval()
     mean, std = ckpt["norm"]["mean"], ckpt["norm"]["std"]
+    preproc = ckpt.get("config", {}).get("preproc", "crop")
+    print(f"preproc={preproc}")
 
     df = pd.read_csv(os.path.join(ROOT, SPLIT_CSV), dtype={"id": str})
     df = df[(df["split"] == "val") & (df["degradation"] == "clean")].reset_index(drop=True)
     labels = df["label"].values.astype(np.int64)
     is_png = (df["fmt"].values == "png")
     name_map = build_name_map()
-    dl = DataLoader(DegDataset(df, name_map), batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers)
+    dl = DataLoader(DegDataset(df, name_map, preproc), batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers)
 
     probs = np.full((len(VERSIONS), len(df)), np.nan)
     with torch.no_grad():
@@ -111,7 +113,7 @@ def main():
             p = torch.sigmoid(logits.float()).cpu().numpy().reshape(b, len(VERSIONS))
             probs[:, idx.numpy()] = p.T
 
-    result = {"checkpoint": args.checkpoint, "split_csv": SPLIT_CSV, "n_clean_val": len(df), "versions": {}}
+    result = {"checkpoint": args.checkpoint, "preproc": preproc, "split_csv": SPLIT_CSV, "n_clean_val": len(df), "versions": {}}
     for vi, v in enumerate(VERSIONS):
         pred = (probs[vi] >= 0.5).astype(np.int64)
         result["versions"][v] = {
@@ -128,7 +130,7 @@ def main():
     def cell(d):
         return f"{d['acc']:.4f} (n={d['n']})" if d["n"] else "n/a"
 
-    lines = [f"# degraded val（{args.checkpoint}）", "",
+    lines = [f"# degraded val（{args.checkpoint}，preproc={preproc}）", "",
              f"切分：`{SPLIT_CSV}` validation 中 degradation==clean，n={len(df)}。確定性退化：jpeg85＝PIL JPEG q=85；"
              "blur1＝GaussianBlur radius=1.0；lowres2＝BICUBIC 縮到 112 再 BICUBIC 放大到 224。", "",
              "| 版本 | accuracy | label 0 | label 1 | PNG 子集 | JPEG 子集 |", "|---|---|---|---|---|---|"]
