@@ -41,6 +41,23 @@
 | ≥ 75% | 70 |
 | < 75% | 0 |
 
-## 助教提示
-- 對訓練資料做多種退化增強以提升對退化樣本的穩健性，並調參平衡 clean 與退化樣本表現。
-- 各生成器有各自的特徵（RGB 分布、artifact）；共通點在高頻與局部特徵（關鍵字：Gaussian residual、NPR）。
+## 助教提示（投影片 Tips 頁原文）
+
+**01 Data Degradation**
+- Try applying different types of data augmentation on training data to achieve robustness on degraded samples
+- Try different parameters for augmentation to balance the performance between clean and degraded samples.
+
+**02 Cross-generator Robustness**
+- Generators usually have their own pattern (certain RGB distribution, artifact...)
+- What does the generated images have in common?
+  - high frequency
+  - local feature
+  - (keywords: gaussian residual, NPR...)
+
+中文摘要：
+- 資料退化：對訓練資料做多種增強以提升對退化樣本的穩健性，並調整增強參數以平衡 clean 與退化樣本表現。
+- 跨生成器穩健性：各生成器有各自的特徵（特定 RGB 分布、artifact）；應找生成圖的共通點——高頻、局部特徵（關鍵字：高斯殘差、NPR）。
+
+對本專案的解讀（2026-12-03，推測，未驗證）：
+- 第 1 點對應 E2／E2c；「調參平衡 clean 與退化」提醒 E2c 後可能需調整退化增強的機率與強度（E2 即出現退化子集升、clean 降）。
+- 第 2 點對應 E3（照助教提示版）；「RGB distribution」提示模型若依賴 SD／ADM 特有的色彩分布，對未見生成器會失效，因此只用殘差（NPR 或高斯殘差）作輸入，比與原圖並聯更貼近提示。
