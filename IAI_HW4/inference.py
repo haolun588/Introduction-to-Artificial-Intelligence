@@ -45,12 +45,14 @@ def main():
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
-    model = DetectorNet().to(device)
+    input_mode = ckpt.get("config", {}).get("input_mode", "rgb")
+    model = DetectorNet(input_mode=input_mode).to(device)
     model.load_state_dict(ckpt["model"])
     model.eval()
     mean, std = ckpt["norm"]["mean"], ckpt["norm"]["std"]
     preproc = ckpt.get("config", {}).get("preproc", "crop")
     print(f"preproc={preproc}")
+    print(f"input_mode={input_mode}")
 
     ids = pd.read_csv(os.path.join(ROOT, "dataset", "submission_labels.csv"), dtype={"id": str})["id"].tolist()
     dl = DataLoader(SubmissionDataset(ids, os.path.join(ROOT, "dataset", "submission"), preproc), batch_size=args.batch_size,

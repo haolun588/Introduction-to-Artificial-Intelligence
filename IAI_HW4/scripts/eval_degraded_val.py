@@ -86,12 +86,14 @@ def main():
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
-    model = DetectorNet().to(device)
+    input_mode = ckpt.get("config", {}).get("input_mode", "rgb")
+    model = DetectorNet(input_mode=input_mode).to(device)
     model.load_state_dict(ckpt["model"])  # 與 inference.py 相同：checkpoint 的 "model"（EMA 權重）
     model.eval()
     mean, std = ckpt["norm"]["mean"], ckpt["norm"]["std"]
     preproc = ckpt.get("config", {}).get("preproc", "crop")
     print(f"preproc={preproc}")
+    print(f"input_mode={input_mode}")
 
     df = pd.read_csv(os.path.join(ROOT, SPLIT_CSV), dtype={"id": str})
     df = df[(df["split"] == "val") & (df["degradation"] == "clean")].reset_index(drop=True)
@@ -113,7 +115,7 @@ def main():
             p = torch.sigmoid(logits.float()).cpu().numpy().reshape(b, len(VERSIONS))
             probs[:, idx.numpy()] = p.T
 
-    result = {"checkpoint": args.checkpoint, "preproc": preproc, "split_csv": SPLIT_CSV, "n_clean_val": len(df), "versions": {}}
+    result = {"checkpoint": args.checkpoint, "preproc": preproc, "input_mode": input_mode, "split_csv": SPLIT_CSV, "n_clean_val": len(df), "versions": {}}
     for vi, v in enumerate(VERSIONS):
         pred = (probs[vi] >= 0.5).astype(np.int64)
         result["versions"][v] = {

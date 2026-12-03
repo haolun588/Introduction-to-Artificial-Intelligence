@@ -196,10 +196,18 @@ class BasicBlock(nn.Module):
 
 
 class DetectorNet(nn.Module):
-    """自寫小型 ResNet：stem stride 1、無 max-pool；4 stage（32/64/128/256，stride 1/2/2/2，每 stage 2 個 BasicBlock）。"""
+    """自寫小型 ResNet：stem stride 1、無 max-pool；4 stage（32/64/128/256，stride 1/2/2/2，每 stage 2 個 BasicBlock）。
 
-    def __init__(self, channels=(32, 64, 128, 256), strides=(1, 2, 2, 2), blocks_per_stage=2):
+    input_mode："rgb"（預設）直接輸入；"npr" 先取 NPR 殘差 x - nearest_up(x[::2, ::2])。
+    NPR 概念取自 Tan et al., "Rethinking the Up-Sampling Operations in CNN-based Generative Network for
+    Generalizable Deepfake Detection"（CVPR 2024），依概念自行實作，未使用原作者程式碼或權重；不新增可學參數。
+    """
+
+    def __init__(self, channels=(32, 64, 128, 256), strides=(1, 2, 2, 2), blocks_per_stage=2, input_mode="rgb"):
         super().__init__()
+        if input_mode not in ("rgb", "npr"):
+            raise ValueError(f"未知的 input_mode：{input_mode}")
+        self.input_mode = input_mode
         self.stem = nn.Sequential(nn.Conv2d(3, channels[0], 3, 1, 1, bias=False), nn.BatchNorm2d(channels[0]),
                                   nn.ReLU(inplace=True))
         layers, cin = [], channels[0]
@@ -217,6 +225,11 @@ class DetectorNet(nn.Module):
                 nn.init.zeros_(m.bias)
 
     def forward(self, x):
+        if self.input_mode == "npr":
+            if x.shape[-2] % 2 or x.shape[-1] % 2:
+                raise ValueError(f"npr 模式需要偶數 H、W，收到 {tuple(x.shape[-2:])}")
+            # 殘差對正規化的平移不變，僅差每通道縮放，由 stem 的 BN 吸收
+            x = x - F.interpolate(x[:, :, ::2, ::2], scale_factor=2, mode="nearest")
         x = self.layers(self.stem(x))
         x = x.mean(dim=(2, 3))
         return self.fc(x).squeeze(1)
@@ -347,6 +360,8 @@ def main():
     ap.add_argument("--degrade-aug", action="store_true", help="訓練時隨機套用 JPEG／模糊／低解析度退化（預設關閉）")
     ap.add_argument("--preproc", choices=["crop", "resize"], default="crop",
                     help="crop：短邊<224 才放大再裁切（預設）；resize：短邊一律縮放到 224 再裁切")
+    ap.add_argument("--input-mode", choices=["rgb", "npr"], default="rgb",
+                    help="rgb：直接輸入（預設）；npr：輸入 NPR 殘差 x - nearest_up(x[::2, ::2])（Tan et al., CVPR 2024 概念，自行實作）")
     ap.add_argument("--limit-train-batches", type=int, default=0)
     ap.add_argument("--limit-val-batches", type=int, default=0)
     args = ap.parse_args()
@@ -400,7 +415,7 @@ def main():
     val_labels = df_va["label"].values.astype(np.int64)
     masks = group_masks(df_va)
 
-    model = DetectorNet().to(device)
+    model = DetectorNet(input_mode=args.input_mode).to(device)
     ema = ModelEMA(model, args.ema_decay)
     decay_p = [p for p in model.parameters() if p.ndim > 1]
     no_decay_p = [p for p in model.parameters() if p.ndim <= 1]  # BN 與 bias

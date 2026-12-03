@@ -62,6 +62,11 @@ E2c 的 PNG 子集（n=420）：none 0.8476／jpeg85 0.6929／blur1 0.7690／low
 
 使用者指示（2026-12-03）：E2c 已準備好；E2c 跑完並檢討後，下一個做照助教提示的版本（E3）。未經使用者明確下指令，不啟動任何訓練或實作。助教 Tips 原文見 `docs/HW4_Spec.md`「助教提示」。另依 Tips 第 1 點，E2c 後若出現 clean 與退化子集此消彼長，可新增退化增強參數調整的實驗（需寫觸發理由）。
 
+E3 準備狀態（2026-12-03，未啟動）：`train.py` 新增 `--input-mode {rgb,npr}`（預設 rgb，npr 在 `DetectorNet.forward` 內取 `x - nearest_up(x[::2, ::2])`，無新增可學參數，舊 checkpoint 可 strict 載入）；`inference.py`、`scripts/eval_degraded_val.py` 從 checkpoint config 讀 input_mode（缺省 rgb）；README 註明 NPR 出處。CPU 單元檢查與 GPU smoke（`outputs/e3_smoke`，20 batch，約 0.30 秒／batch）皆通過，推論可讀出 input_mode=npr。主會話已審查 diff。注意：訓練圖短邊縮至 224 時的插值會打散生成器原本的 2×2 上採樣格點，測試圖已由助教縮至 224，故沿用 resize 與測試流程一致；NPR 在此設定下能保留多少訊號未驗證。
+正式啟動指令（待使用者指示；啟動前先 commit，使 config 的 git_commit 對應程式碼）：
+`.venv\Scripts\python.exe train.py --run-id e3_npr_s42 --seed 42 --preproc resize --input-mode npr`
+其餘超參數沿用 E2b 預設（30 epoch、AdamW lr 1e-3、wd 0.05、EMA 0.999、patience 8），不加退化增強。
+
 E2' 已移除：稽核確認兩類 JPEG 品質皆為 96，無壓縮捷徑。
 
 備選消融（有觸發條件才做）：weight_decay 0.01 vs 0.05、分類頭 dropout、MixUp／CutMix。

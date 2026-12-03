@@ -10,6 +10,9 @@
 - E2 已完成（退化增強，不採用，Kaggle 0.7780）；E2b 已完成（短邊縮放至 224，val 整體 0.9935，採用為新 baseline，Kaggle 0.7946）；E2c 已完成（E2b 前處理＋比照作業流程的退化增強，val 整體 0.9650，不採用，Kaggle 0.7135）；下一步 E3（照助教提示的 NPR 殘差輸入，以 E2b 為對照，待使用者指示才啟動）。
 - 截止：2026/12/21（一）23:59（Kaggle 與 E3）。
 
+## 參考資料
+- NPR 殘差輸入概念：Tan et al., "Rethinking the Up-Sampling Operations in CNN-based Generative Network for Generalizable Deepfake Detection", CVPR 2024。依概念自行實作（`train.py` 的 `DetectorNet(input_mode="npr")`），未使用原作者程式碼或權重。
+
 ## 目錄
 - `dataset/`：課程資料（不進 Git）
 - `outputs/<run_id>/`：實驗產物（不進 Git）
