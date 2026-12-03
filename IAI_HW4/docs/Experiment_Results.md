@@ -8,7 +8,7 @@ Kaggle 分數未知時記為「未知」。驗證 accuracy 需分列整體／cle
 | e1_v0_s43 | 2026-12-02 | v0 baseline（seed 43），best epoch 30/30 | 0.9807 | 0.9874 | 0.800 | 0.867 | 0.700 | 未知 | clean_png 0.9643（n=420）；測試預測 label=1 比例 0.424 |
 | e2_degaug_s42 | 2026-12-03 | v0 + 退化增強（--degrade-aug，參數見 outputs/e2_degaug_s42/config.json），best epoch 30/30 | 0.9739 | 0.9799 | 0.750 | 0.817 | 0.833 | 0.7780 | clean_png 0.9238（n=420）；測試預測 label=1 比例 0.455；2026-12-03 使用者上傳，當日第 1 次 |
 | e2b_resize_s42 | 2026-12-03 | 前處理 (B)：短邊縮放至 224 再裁切（--preproc resize），best epoch 28/30 | 0.9935 | 0.9977 | 0.833 | 0.933 | 0.850 | 0.7946 | clean_png 1.0000（n=420）；測試預測 label=1 比例 0.329；commit 5ccfe8b；2026-12-03 使用者上傳，當日第 2 次 |
-| e2c_resize_degaug_s42 | 2026-12-03 | E2b 前處理 + 退化增強（--preproc resize --degrade-aug，參數同 E2），best epoch 29/30 | 0.9650 | 0.9718 | 0.600 | 0.850 | 0.850 | 未知 | clean_png 0.8476（n=420，假圖召回 0.7095）；測試預測 label=1 比例 0.296；commit 0caf4aa；不採用 |
+| e2c_resize_degaug_s42 | 2026-12-03 | E2b 前處理 + 退化增強（--preproc resize --degrade-aug，參數同 E2），best epoch 29/30 | 0.9650 | 0.9718 | 0.600 | 0.850 | 0.850 | 0.7135 | clean_png 0.8476（n=420，假圖召回 0.7095）；測試預測 label=1 比例 0.296；commit 0caf4aa；不採用；2026-12-03 使用者上傳 |
 
 n：整體 5,400／clean 5,220／jpeg 60／blur 60／lowres 60。產物 `outputs/e1_v0_s4{2,3}/`，commit 352e808。
 
@@ -79,6 +79,7 @@ E2' 已移除：稽核確認兩類 JPEG 品質皆為 96，無壓縮捷徑。
 - 泛化風險：測試集預測 label=1 比例 0.296，為目前最低（E1 0.428／E2 0.455／E2b 0.329），與 E2b 的 label 一致率 0.835、與 E1 0.743、與 E2 0.736，判為真圖的傾向進一步加重；若測試集真假約各半，未見生成器或測試退化樣本更多被判為真（推測）。val 只代表已見生成器。
 - 決定：放棄 — 假設被否定（超出雜訊），且「現行參數的退化增強」方向已連續 2 輪（E2、E2c）無超出雜訊的整體增益，依 7.3 放棄此參數組（p_none=1/2、JPEG 75–95、σ 0.5–1.5、低解析 k 2–4）。E2b 維持為 baseline。單次結果不據以轉向，下一步照使用者指示做 E3（照助教提示版）。
 - 佇列變更：E2c 標記完成（不採用）；E3 對照組改為 E2b，且 E3 先不加退化增強，以免混入第二個變因。助教 Tips 第 1 點（調參平衡 clean 與退化）的觸發條件已成立（合成退化升、clean 降），但真實退化子集未升，暫不新增退化參數調整實驗；待 E3 後若退化子集仍是主要瓶頸再寫觸發理由新增。Kaggle 是否上傳 `outputs/e2c_resize_degaug_s42/submission_labels.csv` 由使用者決定（不影響本輪決定）。
+- Kaggle 追記（2026-12-03）：e2c_resize_degaug_s42 Kaggle 0.7135（使用者上傳 `outputs/e2c_resize_degaug_s42/submission_labels.csv`），較 E2b 0.7946 −8.11pp，為目前最低；val 降幅（−2.85pp）在 Kaggle 放大約 3 倍，val↔Kaggle 差距擴大至約 25pp（E2b 約 20pp）。印證「不採用／放棄現行退化增強參數」的決定，決定不變。測試預測 label=1 比例與 Kaggle 不呈單調關係（E1 0.428→0.7903、E2 0.455→0.7780、E2b 0.329→0.7946、E2c 0.296→0.7135），不以比例推論真假比例。推測（未驗證）：E2c 在 val 上「假圖判為真」的弱點（224 PNG 假圖召回 0.71）在含未見生成器的測試集更嚴重。
 
 ### e2b_resize_s42（2026-12-03）
 - 合規：1–6 通過（`rg "torchvision.models|timm|pretrained|from_pretrained|hub.load" . -g "*.py" -g "!.venv"` 無命中；`rg -n "submission" train.py` 無命中；config 與 checkpoint 內 config 一致：preproc=resize、seed=42、git_commit=5ccfe8b、split_csv=splits\split_seed42_val15.csv；val_predictions 5,400 列，id 集合等於切分檔 val，train／val 交集 0；submission CSV 由 `inference.py --checkpoint outputs/e2b_resize_s42/best.pth --output outputs/e2b_resize_s42/submission_labels.csv` 產生，10,000 列、id 與順序同 `dataset/submission_labels.csv`、與 submission/ 檔名一一對應、無重複、label∈{0,1}；推論依 checkpoint config 使用 preproc=resize；Kaggle 由使用者於 2026-12-03 上傳（當日第 2 次），未提交 E3）
